@@ -4,6 +4,7 @@ import com.wellfed.entities.Commande;
 import com.wellfed.entities.LigneCommande;
 import com.wellfed.entities.Plat;
 import com.wellfed.entities.StatutCommande;
+import com.wellfed.entities.TypeCommande;
 import com.wellfed.exceptions.EntityNotFoundException;
 import com.wellfed.repositories.CommandeRepository;
 import com.wellfed.repositories.PlatRepository;
@@ -13,7 +14,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @Transactional
@@ -71,5 +74,97 @@ public class CommandeServiceImpl implements CommandeService {
         Commande commande = getCommandeById(id);
         commande.setStatut(statut);
         return commandeRepository.save(commande);
+    }
+
+    @Override
+    public Commande ajouterLigneCommande(Long commandeId, Long platId, int quantite) {
+        Commande commande = getCommandeById(commandeId);
+        if (commande.getStatut() != StatutCommande.EN_ATTENTE) {
+            throw new IllegalStateException("Impossible de modifier une commande avec le statut: " + commande.getStatut());
+        }
+
+        Plat plat = platRepository.findById(platId)
+                .orElseThrow(() -> new EntityNotFoundException("Plat non trouvé avec l'id: " + platId));
+
+        if (commande.getLignesCommande() == null) {
+            commande.setLignesCommande(new ArrayList<>());
+        }
+
+        Optional<LigneCommande> ligneExistante = commande.getLignesCommande().stream()
+                .filter(l -> l.getPlat() != null && l.getPlat().getId().equals(platId))
+                .findFirst();
+
+        if (ligneExistante.isPresent()) {
+            LigneCommande ligne = ligneExistante.get();
+            ligne.setQuantite(ligne.getQuantite() + quantite);
+            ligne.setSousTotal(ligne.getPrixUnitaire() * ligne.getQuantite());
+        } else {
+            LigneCommande nouvelleLigne = LigneCommande.builder()
+                    .commande(commande)
+                    .plat(plat)
+                    .quantite(quantite)
+                    .prixUnitaire(plat.getPrix())
+                    .sousTotal(plat.getPrix() * quantite)
+                    .build();
+            commande.getLignesCommande().add(nouvelleLigne);
+        }
+
+        recalculerTotal(commande);
+        return commandeRepository.save(commande);
+    }
+
+    @Override
+    public Commande supprimerLigneCommande(Long commandeId, Long ligneId) {
+        Commande commande = getCommandeById(commandeId);
+        if (commande.getStatut() != StatutCommande.EN_ATTENTE) {
+            throw new IllegalStateException("Impossible de modifier une commande avec le statut: " + commande.getStatut());
+        }
+
+        if (commande.getLignesCommande() == null) {
+            throw new EntityNotFoundException("Ligne de commande non trouvée avec l'id: " + ligneId);
+        }
+
+        LigneCommande ligneASupprimer = commande.getLignesCommande().stream()
+                .filter(l -> l.getId() != null && l.getId().equals(ligneId))
+                .findFirst()
+                .orElseThrow(() -> new EntityNotFoundException("Ligne de commande non trouvée avec l'id: " + ligneId));
+
+        commande.getLignesCommande().remove(ligneASupprimer);
+        recalculerTotal(commande);
+        return commandeRepository.save(commande);
+    }
+
+    private void recalculerTotal(Commande commande) {
+        double total = 0.0;
+        if (commande.getLignesCommande() != null) {
+            total = commande.getLignesCommande().stream()
+                    .mapToDouble(LigneCommande::getSousTotal)
+                    .sum();
+        }
+        commande.setTotal(total);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Commande> findCommandesByDateRange(LocalDateTime debut, LocalDateTime fin) {
+        return commandeRepository.findByDateHeureCommandeBetween(debut, fin);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Commande> findCommandesByStatut(StatutCommande statut) {
+        return commandeRepository.findByStatut(statut);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Commande> findCommandesByNomClient(String nomClient) {
+        return commandeRepository.findByNomClientContainingIgnoreCase(nomClient);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Commande> findCommandesByType(TypeCommande typeCommande) {
+        return commandeRepository.findByTypeCommande(typeCommande);
     }
 }
