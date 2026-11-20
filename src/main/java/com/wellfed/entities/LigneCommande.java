@@ -9,7 +9,6 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -55,11 +54,4 @@ public class LigneCommande {
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private Plat plat;
-
-    @PrePersist
-    public void prePersist() {
-        if (prixUnitaire != null && quantite != null) {
-            sousTotal = prixUnitaire * quantite;
-        }
-    }
 }
