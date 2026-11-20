@@ -227,6 +227,30 @@ class CommandeControllerIntegrationTest {
     }
 
     @Test
+    @DisplayName("5b. PUT /api/commandes/{id}/statut?statut=INVALID - Retourne 400 Bad Request pour paramètre enum invalide")
+    void shouldReturn400WhenStatusParameterIsInvalid() throws Exception {
+        Commande commande = Commande.builder()
+                .nomClient("Alice Martin")
+                .telephoneClient("0655443322")
+                .typeCommande(TypeCommande.LIVRAISON)
+                .build();
+
+        String response = mockMvc.perform(post("/api/commandes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(commande)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        Commande saved = objectMapper.readValue(response, Commande.class);
+
+        mockMvc.perform(put("/api/commandes/{id}/statut", saved.getId())
+                        .param("statut", "INVALID_STATUS"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status", is(400)))
+                .andExpect(jsonPath("$.error", is("Bad Request")));
+    }
+
+    @Test
     @DisplayName("6. GET /api/commandes/99999 - Retourne 404 avec payload ErrorResponse standardisé")
     void shouldReturn404WhenCommandeNotFound() throws Exception {
         mockMvc.perform(get("/api/commandes/99999"))
