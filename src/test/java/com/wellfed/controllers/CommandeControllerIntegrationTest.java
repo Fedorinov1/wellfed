@@ -335,6 +335,29 @@ class CommandeControllerIntegrationTest {
     }
 
     @Test
+    @DisplayName("7c. POST /api/commandes - Retourne 400 Bad Request si un plat commandé est indisponible")
+    void shouldReturn400WhenCreatingOrderWithUnavailableDish() throws Exception {
+        Plat platIndispo = platRepository.save(Plat.builder().nom("Plat Rupture").prix(12.0).disponible(false).build());
+
+        Commande commande = Commande.builder()
+                .nomClient("Client Test")
+                .telephoneClient("0612345678")
+                .typeCommande(TypeCommande.SUR_PLACE)
+                .lignesCommande(List.of(
+                        LigneCommande.builder().plat(Plat.builder().id(platIndispo.getId()).build()).quantite(1).build()
+                ))
+                .build();
+
+        mockMvc.perform(post("/api/commandes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(commande)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status", is(400)))
+                .andExpect(jsonPath("$.error", is("Bad Request")))
+                .andExpect(jsonPath("$.message", is("Le plat 'Plat Rupture' n'est pas disponible actuellement")));
+    }
+
+    @Test
     @DisplayName("8. Sérialisation bidirectionnelle Commande <-> LigneCommande sans récursion infinie ni StackOverflow")
     void shouldPreventCircularRecursionInSerializationAndToString() throws Exception {
         Commande commande = Commande.builder()
@@ -594,6 +617,33 @@ class CommandeControllerIntegrationTest {
                 .andExpect(jsonPath("$.status", is(404)))
                 .andExpect(jsonPath("$.error", is("Not Found")))
                 .andExpect(jsonPath("$.message", is("Plat non trouvé avec l'id: 99999")));
+    }
+
+    @Test
+    @DisplayName("14b. POST /api/commandes/{id}/lignes - Retourne 400 si plat indisponible")
+    void shouldReturn400WhenAddingUnavailableDishToOrder() throws Exception {
+        Plat platIndispo = platRepository.save(Plat.builder().nom("Dessert Epuisé").prix(5.0).disponible(false).build());
+
+        Commande commande = commandeRepository.save(Commande.builder()
+                .nomClient("Test Indispo Ligne")
+                .telephoneClient("0600000000")
+                .statut(StatutCommande.EN_ATTENTE)
+                .typeCommande(TypeCommande.SUR_PLACE)
+                .total(0.0)
+                .build());
+
+        AjoutLigneRequest request = AjoutLigneRequest.builder()
+                .platId(platIndispo.getId())
+                .quantite(1)
+                .build();
+
+        mockMvc.perform(post("/api/commandes/{id}/lignes", commande.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status", is(400)))
+                .andExpect(jsonPath("$.error", is("Bad Request")))
+                .andExpect(jsonPath("$.message", is("Le plat 'Dessert Epuisé' n'est pas disponible actuellement")));
     }
 
     @Test

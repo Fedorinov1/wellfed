@@ -48,6 +48,10 @@ public class CommandeServiceImpl implements CommandeService {
                 Plat plat = platRepository.findById(platId)
                         .orElseThrow(() -> new EntityNotFoundException("Plat non trouvé avec l'id: " + platId));
 
+                if (!Boolean.TRUE.equals(plat.getDisponible())) {
+                    throw new IllegalStateException("Le plat '" + plat.getNom() + "' n'est pas disponible actuellement");
+                }
+
                 ligne.setPlat(plat);
                 ligne.setCommande(commande);
                 ligne.setPrixUnitaire(plat.getPrix());
@@ -88,6 +92,10 @@ public class CommandeServiceImpl implements CommandeService {
 
         Plat plat = platRepository.findById(platId)
                 .orElseThrow(() -> new EntityNotFoundException("Plat non trouvé avec l'id: " + platId));
+
+        if (!Boolean.TRUE.equals(plat.getDisponible())) {
+            throw new IllegalStateException("Le plat '" + plat.getNom() + "' n'est pas disponible actuellement");
+        }
 
         if (commande.getLignesCommande() == null) {
             commande.setLignesCommande(new ArrayList<>());

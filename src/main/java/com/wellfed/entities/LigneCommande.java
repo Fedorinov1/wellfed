@@ -37,12 +37,9 @@ public class LigneCommande {
     @Column(nullable = false)
     private Integer quantite;
 
-    @NotNull(message = "Le prix unitaire est obligatoire")
-    @Positive(message = "Le prix unitaire doit être supérieur à zéro")
     @Column(nullable = false)
     private Double prixUnitaire;
 
-    @NotNull(message = "Le sous-total est obligatoire")
     @Column(nullable = false)
     private Double sousTotal;
 
