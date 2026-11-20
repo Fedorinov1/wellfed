@@ -290,12 +290,18 @@ class CommandeControllerIntegrationTest {
                 .build();
         commande.getLignesCommande().add(ligne);
 
-        // Vérification toString() sans StackOverflowError
+        // Vérification toString(), equals() et hashCode() sans StackOverflowError
         assertThatCode(() -> {
             String commandeStr = commande.toString();
             String ligneStr = ligne.toString();
             assertThat(commandeStr).isNotNull();
             assertThat(ligneStr).isNotNull();
+            int cmdHash = commande.hashCode();
+            int ligneHash = ligne.hashCode();
+            assertThat(cmdHash).isNotNull();
+            assertThat(ligneHash).isNotNull();
+            assertThat(commande.equals(commande)).isTrue();
+            assertThat(ligne.equals(ligne)).isTrue();
         }).doesNotThrowAnyException();
 
         // Vérification sérialisation Jackson Commande -> JSON

@@ -16,6 +16,7 @@ import jakarta.validation.constraints.Positive;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 
@@ -49,11 +50,13 @@ public class LigneCommande {
     @JoinColumn(name = "commande_id", nullable = false)
     @JsonIgnore
     @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Commande commande;
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "plat_id", nullable = false)
     @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Plat plat;
 
     @PrePersist
