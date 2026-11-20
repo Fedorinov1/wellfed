@@ -271,6 +271,46 @@ class CommandeControllerIntegrationTest {
     }
 
     @Test
+    @DisplayName("7b. POST /api/commandes - Retourne 400 Bad Request si une ligne de commande a une quantité nulle ou négative")
+    void shouldReturn400WhenOrderLineHasInvalidQuantity() throws Exception {
+        Plat plat = platRepository.save(Plat.builder().nom("Pizza Reine").prix(14.0).disponible(true).build());
+
+        String jsonNullQuantite = "{" +
+                "\"nomClient\": \"Client Test\"," +
+                "\"telephoneClient\": \"0612345678\"," +
+                "\"typeCommande\": \"SUR_PLACE\"," +
+                "\"lignesCommande\": [{" +
+                "\"plat\": {\"id\": " + plat.getId() + "}," +
+                "\"quantite\": null" +
+                "}]" +
+                "}";
+
+        mockMvc.perform(post("/api/commandes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonNullQuantite))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status", is(400)))
+                .andExpect(jsonPath("$.error", is("Bad Request")));
+
+        String jsonNegativeQuantite = "{" +
+                "\"nomClient\": \"Client Test\"," +
+                "\"telephoneClient\": \"0612345678\"," +
+                "\"typeCommande\": \"SUR_PLACE\"," +
+                "\"lignesCommande\": [{" +
+                "\"plat\": {\"id\": " + plat.getId() + "}," +
+                "\"quantite\": -5" +
+                "}]" +
+                "}";
+
+        mockMvc.perform(post("/api/commandes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonNegativeQuantite))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status", is(400)))
+                .andExpect(jsonPath("$.error", is("Bad Request")));
+    }
+
+    @Test
     @DisplayName("8. Sérialisation bidirectionnelle Commande <-> LigneCommande sans récursion infinie ni StackOverflow")
     void shouldPreventCircularRecursionInSerializationAndToString() throws Exception {
         Commande commande = Commande.builder()

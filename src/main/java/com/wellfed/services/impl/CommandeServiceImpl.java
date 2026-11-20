@@ -38,6 +38,9 @@ public class CommandeServiceImpl implements CommandeService {
         double totalCalcule = 0.0;
         if (commande.getLignesCommande() != null) {
             for (LigneCommande ligne : commande.getLignesCommande()) {
+                if (ligne.getQuantite() == null || ligne.getQuantite() <= 0) {
+                    throw new IllegalArgumentException("La quantité de chaque ligne doit être strictement positive");
+                }
                 Long platId = ligne.getPlat() != null ? ligne.getPlat().getId() : null;
                 if (platId == null) {
                     throw new IllegalArgumentException("L'identifiant du plat est obligatoire pour chaque ligne");

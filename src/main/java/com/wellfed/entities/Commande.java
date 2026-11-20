@@ -12,6 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -63,11 +64,12 @@ public class Commande {
     @Column(nullable = false)
     private Double total;
 
+    @Valid
     @OneToMany(mappedBy = "commande", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @Builder.Default
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
-    private List<LigneCommande> lignesCommande = new ArrayList<>();
+    private List<@Valid LigneCommande> lignesCommande = new ArrayList<>();
 
     @PrePersist
     public void prePersist() {
