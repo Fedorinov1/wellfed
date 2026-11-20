@@ -84,7 +84,13 @@ public class CommandeController {
             @RequestParam(required = false) StatutCommande statut,
             @RequestParam(required = false) String nomClient,
             @RequestParam(required = false) TypeCommande typeCommande) {
-        if (debut != null && fin != null) {
+        if (debut != null || fin != null) {
+            if (debut == null || fin == null) {
+                throw new IllegalArgumentException("Les paramètres 'debut' et 'fin' doivent être tous les deux renseignés pour un filtre par date");
+            }
+            if (debut.isAfter(fin)) {
+                throw new IllegalArgumentException("La date de début doit être antérieure à la date de fin");
+            }
             return ResponseEntity.ok(commandeService.findCommandesByDateRange(debut, fin));
         }
         if (statut != null) {

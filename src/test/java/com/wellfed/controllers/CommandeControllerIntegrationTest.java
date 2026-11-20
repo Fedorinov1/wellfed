@@ -649,6 +649,36 @@ class CommandeControllerIntegrationTest {
     }
 
     @Test
+    @DisplayName("16b. GET /api/commandes/recherche - Retourne 400 Bad Request si debut sans fin ou debut après fin")
+    void shouldReturn400WhenDateRangeParametersAreInvalid() throws Exception {
+        LocalDateTime now = LocalDateTime.now();
+        String debutStr = now.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        String finStr = now.minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+
+        // Seul debut renseigné
+        mockMvc.perform(get("/api/commandes/recherche")
+                        .param("debut", debutStr))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status", is(400)))
+                .andExpect(jsonPath("$.error", is("Bad Request")));
+
+        // Seul fin renseigné
+        mockMvc.perform(get("/api/commandes/recherche")
+                        .param("fin", debutStr))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status", is(400)))
+                .andExpect(jsonPath("$.error", is("Bad Request")));
+
+        // debut après fin
+        mockMvc.perform(get("/api/commandes/recherche")
+                        .param("debut", debutStr)
+                        .param("fin", finStr))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status", is(400)))
+                .andExpect(jsonPath("$.error", is("Bad Request")));
+    }
+
+    @Test
     @DisplayName("17. GET /api/commandes/recherche - Filtre les commandes par statut")
     void shouldFilterCommandesByStatut() throws Exception {
         commandeRepository.save(Commande.builder()
