@@ -53,6 +53,9 @@ class CommandeControllerIntegrationTest {
     @Autowired
     private PlatRepository platRepository;
 
+    @Autowired
+    private com.wellfed.services.CommandeService commandeService;
+
     @BeforeEach
     void setUp() {
         commandeRepository.deleteAll();
@@ -431,6 +434,29 @@ class CommandeControllerIntegrationTest {
         Commande updated = commandeRepository.findById(commande.getId()).orElseThrow();
         assertThat(updated.getTotal()).isEqualTo(26.0);
         assertThat(updated.getLignesCommande()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("9b. CommandeService.ajouterLigneCommande - Rejette une quantité <= 0 avec IllegalArgumentException")
+    void shouldThrowIllegalArgumentExceptionWhenAddingNonPositiveQuantityInService() {
+        Plat plat = platRepository.save(Plat.builder().nom("Plat Test Qte").prix(10.0).disponible(true).build());
+        Commande commande = commandeRepository.save(Commande.builder()
+                .nomClient("Test Service Qte")
+                .telephoneClient("0600000000")
+                .typeCommande(TypeCommande.SUR_PLACE)
+                .statut(StatutCommande.EN_ATTENTE)
+                .total(0.0)
+                .build());
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                commandeService.ajouterLigneCommande(commande.getId(), plat.getId(), 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("La quantité à ajouter doit être strictement positive");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                commandeService.ajouterLigneCommande(commande.getId(), plat.getId(), -3))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("La quantité à ajouter doit être strictement positive");
     }
 
     @Test

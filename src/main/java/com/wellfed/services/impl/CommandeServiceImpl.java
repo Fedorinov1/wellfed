@@ -85,6 +85,9 @@ public class CommandeServiceImpl implements CommandeService {
 
     @Override
     public Commande ajouterLigneCommande(Long commandeId, Long platId, int quantite) {
+        if (quantite <= 0) {
+            throw new IllegalArgumentException("La quantité à ajouter doit être strictement positive");
+        }
         Commande commande = getCommandeById(commandeId);
         if (commande.getStatut() != StatutCommande.EN_ATTENTE) {
             throw new IllegalStateException("Impossible de modifier une commande avec le statut: " + commande.getStatut());
