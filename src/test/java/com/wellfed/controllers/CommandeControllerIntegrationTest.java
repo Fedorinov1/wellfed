@@ -1,6 +1,7 @@
 package com.wellfed.controllers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wellfed.dto.AjoutLigneRequest;
 import com.wellfed.entities.Commande;
 import com.wellfed.entities.LigneCommande;
 import com.wellfed.entities.Plat;
@@ -18,6 +19,9 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -297,5 +302,359 @@ class CommandeControllerIntegrationTest {
         String json = objectMapper.writeValueAsString(commande);
         assertThat(json).contains("Test Recursion");
         assertThat(json).doesNotContain("\"commande\":");
+    }
+
+    @Test
+    @DisplayName("9. POST /api/commandes/{id}/lignes - Pattern 3: Ajoute un nouveau plat à une commande active EN_ATTENTE")
+    void shouldAddNewDishToPendingOrder() throws Exception {
+        Plat plat = platRepository.save(Plat.builder().nom("Pâtes Carbonara").prix(13.0).disponible(true).build());
+
+        Commande commande = commandeRepository.save(Commande.builder()
+                .nomClient("Lucas Martin")
+                .telephoneClient("0611223344")
+                .typeCommande(TypeCommande.SUR_PLACE)
+                .statut(StatutCommande.EN_ATTENTE)
+                .total(0.0)
+                .lignesCommande(new ArrayList<>())
+                .build());
+
+        AjoutLigneRequest request = AjoutLigneRequest.builder()
+                .platId(plat.getId())
+                .quantite(2)
+                .build();
+
+        mockMvc.perform(post("/api/commandes/{id}/lignes", commande.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is(commande.getId().intValue())))
+                .andExpect(jsonPath("$.total", is(26.0)))
+                .andExpect(jsonPath("$.lignesCommande", hasSize(1)))
+                .andExpect(jsonPath("$.lignesCommande[0].plat.nom", is("Pâtes Carbonara")))
+                .andExpect(jsonPath("$.lignesCommande[0].quantite", is(2)))
+                .andExpect(jsonPath("$.lignesCommande[0].prixUnitaire", is(13.0)))
+                .andExpect(jsonPath("$.lignesCommande[0].sousTotal", is(26.0)));
+
+        Commande updated = commandeRepository.findById(commande.getId()).orElseThrow();
+        assertThat(updated.getTotal()).isEqualTo(26.0);
+        assertThat(updated.getLignesCommande()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("10. POST /api/commandes/{id}/lignes - Pattern 3: Incrémente la quantité si le plat existe déjà sans dupliquer de ligne")
+    void shouldIncrementQuantityForExistingDish() throws Exception {
+        Plat plat = platRepository.save(Plat.builder().nom("Pizza Margherita").prix(11.0).disponible(true).build());
+
+        Commande commande = Commande.builder()
+                .nomClient("Claire Leroy")
+                .telephoneClient("0622334455")
+                .typeCommande(TypeCommande.A_EMPORTER)
+                .statut(StatutCommande.EN_ATTENTE)
+                .lignesCommande(new ArrayList<>(List.of(
+                        LigneCommande.builder().plat(plat).quantite(2).build()
+                )))
+                .build();
+
+        String creationResponse = mockMvc.perform(post("/api/commandes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(commande)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        Commande saved = objectMapper.readValue(creationResponse, Commande.class);
+        assertThat(saved.getTotal()).isEqualTo(22.0);
+
+        // Ajout de 3 unités supplémentaires du même plat
+        AjoutLigneRequest request = AjoutLigneRequest.builder()
+                .platId(plat.getId())
+                .quantite(3)
+                .build();
+
+        mockMvc.perform(post("/api/commandes/{id}/lignes", saved.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is(saved.getId().intValue())))
+                .andExpect(jsonPath("$.total", is(55.0)))
+                .andExpect(jsonPath("$.lignesCommande", hasSize(1)))
+                .andExpect(jsonPath("$.lignesCommande[0].quantite", is(5)))
+                .andExpect(jsonPath("$.lignesCommande[0].prixUnitaire", is(11.0)))
+                .andExpect(jsonPath("$.lignesCommande[0].sousTotal", is(55.0)));
+
+        Commande updated = commandeRepository.findById(saved.getId()).orElseThrow();
+        assertThat(updated.getTotal()).isEqualTo(55.0);
+        assertThat(updated.getLignesCommande()).hasSize(1);
+        assertThat(updated.getLignesCommande().get(0).getQuantite()).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("11. DELETE /api/commandes/{id}/lignes/{ligneId} - Pattern 6: Supprime la ligne via orphanRemoval et recalcule le total")
+    void shouldRemoveLineAndRecalculateTotal() throws Exception {
+        Plat plat1 = platRepository.save(Plat.builder().nom("Entrecôte").prix(20.0).disponible(true).build());
+        Plat plat2 = platRepository.save(Plat.builder().nom("Frites").prix(5.0).disponible(true).build());
+
+        Commande commande = Commande.builder()
+                .nomClient("Marc Bernard")
+                .telephoneClient("0633445566")
+                .typeCommande(TypeCommande.SUR_PLACE)
+                .lignesCommande(List.of(
+                        LigneCommande.builder().plat(plat1).quantite(1).build(),
+                        LigneCommande.builder().plat(plat2).quantite(2).build()
+                ))
+                .build();
+
+        String creationResponse = mockMvc.perform(post("/api/commandes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(commande)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        Commande saved = objectMapper.readValue(creationResponse, Commande.class);
+        assertThat(saved.getTotal()).isEqualTo(30.0);
+        assertThat(saved.getLignesCommande()).hasSize(2);
+
+        Long ligneFritesId = saved.getLignesCommande().stream()
+                .filter(l -> l.getPlat().getNom().equals("Frites"))
+                .findFirst().orElseThrow().getId();
+
+        mockMvc.perform(delete("/api/commandes/{id}/lignes/{ligneId}", saved.getId(), ligneFritesId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is(saved.getId().intValue())))
+                .andExpect(jsonPath("$.total", is(20.0)))
+                .andExpect(jsonPath("$.lignesCommande", hasSize(1)))
+                .andExpect(jsonPath("$.lignesCommande[0].plat.nom", is("Entrecôte")))
+                .andExpect(jsonPath("$.lignesCommande[0].sousTotal", is(20.0)));
+
+        Commande reloaded = commandeRepository.findById(saved.getId()).orElseThrow();
+        assertThat(reloaded.getTotal()).isEqualTo(20.0);
+        assertThat(reloaded.getLignesCommande()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("12. POST /api/commandes/{id}/lignes - Retourne 400 Bad Request si statut != EN_ATTENTE")
+    void shouldReturn400WhenAddingLineToNonPendingOrder() throws Exception {
+        StatutCommande[] nonPendingStatuses = {
+                StatutCommande.EN_PREPARATION,
+                StatutCommande.PRETE,
+                StatutCommande.LIVREE,
+                StatutCommande.ANNULEE
+        };
+
+        Plat plat = platRepository.save(Plat.builder().nom("Plat Test").prix(10.0).disponible(true).build());
+
+        for (StatutCommande statut : nonPendingStatuses) {
+            Commande commande = commandeRepository.save(Commande.builder()
+                    .nomClient("Client Invalide " + statut)
+                    .telephoneClient("0600000000")
+                    .statut(statut)
+                    .typeCommande(TypeCommande.SUR_PLACE)
+                    .total(10.0)
+                    .build());
+
+            AjoutLigneRequest request = AjoutLigneRequest.builder()
+                    .platId(plat.getId())
+                    .quantite(1)
+                    .build();
+
+            mockMvc.perform(post("/api/commandes/{id}/lignes", commande.getId())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status", is(400)))
+                    .andExpect(jsonPath("$.error", is("Bad Request")))
+                    .andExpect(jsonPath("$.message", is("Impossible de modifier une commande avec le statut: " + statut)))
+                    .andExpect(jsonPath("$.path", is("/api/commandes/" + commande.getId() + "/lignes")));
+        }
+    }
+
+    @Test
+    @DisplayName("13. DELETE /api/commandes/{id}/lignes/{ligneId} - Retourne 400 Bad Request si statut != EN_ATTENTE")
+    void shouldReturn400WhenDeletingLineFromNonPendingOrder() throws Exception {
+        Plat plat = platRepository.save(Plat.builder().nom("Plat Test").prix(10.0).disponible(true).build());
+
+        Commande commande = Commande.builder()
+                .nomClient("Client En Préparation")
+                .telephoneClient("0600000000")
+                .typeCommande(TypeCommande.A_EMPORTER)
+                .lignesCommande(List.of(LigneCommande.builder().plat(plat).quantite(1).build()))
+                .build();
+
+        String response = mockMvc.perform(post("/api/commandes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(commande)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        Commande saved = objectMapper.readValue(response, Commande.class);
+        Long ligneId = saved.getLignesCommande().get(0).getId();
+
+        // Mettre à jour le statut en EN_PREPARATION
+        mockMvc.perform(put("/api/commandes/{id}/statut", saved.getId())
+                        .param("statut", "EN_PREPARATION"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/commandes/{id}/lignes/{ligneId}", saved.getId(), ligneId))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status", is(400)))
+                .andExpect(jsonPath("$.error", is("Bad Request")))
+                .andExpect(jsonPath("$.message", is("Impossible de modifier une commande avec le statut: EN_PREPARATION")))
+                .andExpect(jsonPath("$.path", is("/api/commandes/" + saved.getId() + "/lignes/" + ligneId)));
+    }
+
+    @Test
+    @DisplayName("14. POST /api/commandes/{id}/lignes - Retourne 404 si platId inexistant")
+    void shouldReturn404WhenAddingNonExistentDish() throws Exception {
+        Commande commande = commandeRepository.save(Commande.builder()
+                .nomClient("Test 404")
+                .telephoneClient("0600000000")
+                .statut(StatutCommande.EN_ATTENTE)
+                .typeCommande(TypeCommande.SUR_PLACE)
+                .total(0.0)
+                .build());
+
+        AjoutLigneRequest request = AjoutLigneRequest.builder()
+                .platId(99999L)
+                .quantite(1)
+                .build();
+
+        mockMvc.perform(post("/api/commandes/{id}/lignes", commande.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status", is(404)))
+                .andExpect(jsonPath("$.error", is("Not Found")))
+                .andExpect(jsonPath("$.message", is("Plat non trouvé avec l'id: 99999")));
+    }
+
+    @Test
+    @DisplayName("15. DELETE /api/commandes/{id}/lignes/{ligneId} - Retourne 404 si ligneId inexistant")
+    void shouldReturn404WhenDeletingNonExistentLine() throws Exception {
+        Commande commande = commandeRepository.save(Commande.builder()
+                .nomClient("Test 404 Ligne")
+                .telephoneClient("0600000000")
+                .statut(StatutCommande.EN_ATTENTE)
+                .typeCommande(TypeCommande.SUR_PLACE)
+                .total(0.0)
+                .build());
+
+        mockMvc.perform(delete("/api/commandes/{id}/lignes/99999", commande.getId()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status", is(404)))
+                .andExpect(jsonPath("$.error", is("Not Found")))
+                .andExpect(jsonPath("$.message", is("Ligne de commande non trouvée avec l'id: 99999")));
+    }
+
+    @Test
+    @DisplayName("16. GET /api/commandes/recherche - Filtre les commandes par plage de dates")
+    void shouldFilterCommandesByDateRange() throws Exception {
+        LocalDateTime now = LocalDateTime.now();
+
+        Commande c1 = commandeRepository.save(Commande.builder()
+                .nomClient("Client Passé")
+                .telephoneClient("0600000001")
+                .typeCommande(TypeCommande.SUR_PLACE)
+                .dateHeureCommande(now.minusDays(2))
+                .statut(StatutCommande.LIVREE)
+                .total(10.0)
+                .build());
+
+        Commande c2 = commandeRepository.save(Commande.builder()
+                .nomClient("Client Récent")
+                .telephoneClient("0600000002")
+                .typeCommande(TypeCommande.A_EMPORTER)
+                .dateHeureCommande(now)
+                .statut(StatutCommande.EN_ATTENTE)
+                .total(20.0)
+                .build());
+
+        String debutStr = now.minusHours(1).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        String finStr = now.plusHours(1).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+
+        mockMvc.perform(get("/api/commandes/recherche")
+                        .param("debut", debutStr)
+                        .param("fin", finStr))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].nomClient", is("Client Récent")));
+    }
+
+    @Test
+    @DisplayName("17. GET /api/commandes/recherche - Filtre les commandes par statut")
+    void shouldFilterCommandesByStatut() throws Exception {
+        commandeRepository.save(Commande.builder()
+                .nomClient("Client Attente")
+                .telephoneClient("0600000001")
+                .typeCommande(TypeCommande.SUR_PLACE)
+                .statut(StatutCommande.EN_ATTENTE)
+                .total(10.0)
+                .build());
+
+        commandeRepository.save(Commande.builder()
+                .nomClient("Client Prêt")
+                .telephoneClient("0600000002")
+                .typeCommande(TypeCommande.LIVRAISON)
+                .statut(StatutCommande.PRETE)
+                .total(20.0)
+                .build());
+
+        mockMvc.perform(get("/api/commandes/recherche")
+                        .param("statut", "EN_ATTENTE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].nomClient", is("Client Attente")))
+                .andExpect(jsonPath("$[0].statut", is("EN_ATTENTE")));
+    }
+
+    @Test
+    @DisplayName("18. GET /api/commandes/recherche - Filtre les commandes par nom client insensible à la casse")
+    void shouldFilterCommandesByNomClient() throws Exception {
+        commandeRepository.save(Commande.builder()
+                .nomClient("Sophie Martin")
+                .telephoneClient("0600000001")
+                .typeCommande(TypeCommande.SUR_PLACE)
+                .statut(StatutCommande.EN_ATTENTE)
+                .total(15.0)
+                .build());
+
+        commandeRepository.save(Commande.builder()
+                .nomClient("Jean Dupont")
+                .telephoneClient("0600000002")
+                .typeCommande(TypeCommande.LIVRAISON)
+                .statut(StatutCommande.EN_ATTENTE)
+                .total(25.0)
+                .build());
+
+        mockMvc.perform(get("/api/commandes/recherche")
+                        .param("nomClient", "martin"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].nomClient", is("Sophie Martin")));
+    }
+
+    @Test
+    @DisplayName("19. GET /api/commandes/recherche - Filtre les commandes par type de commande")
+    void shouldFilterCommandesByTypeCommande() throws Exception {
+        commandeRepository.save(Commande.builder()
+                .nomClient("Client Sur Place")
+                .telephoneClient("0600000001")
+                .typeCommande(TypeCommande.SUR_PLACE)
+                .statut(StatutCommande.EN_ATTENTE)
+                .total(10.0)
+                .build());
+
+        commandeRepository.save(Commande.builder()
+                .nomClient("Client Livraison")
+                .telephoneClient("0600000002")
+                .typeCommande(TypeCommande.LIVRAISON)
+                .statut(StatutCommande.EN_ATTENTE)
+                .total(30.0)
+                .build());
+
+        mockMvc.perform(get("/api/commandes/recherche")
+                        .param("typeCommande", "LIVRAISON"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].nomClient", is("Client Livraison")))
+                .andExpect(jsonPath("$[0].typeCommande", is("LIVRAISON")));
     }
 }
