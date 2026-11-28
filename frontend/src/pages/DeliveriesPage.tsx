@@ -443,7 +443,7 @@ export function DeliveriesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Livraisons & Livreurs"
+        title="Livraisons"
         subtitle="Flotte de livreurs disponibles et suivi des expéditions (les livraisons suivent leur adresse, date et livreur indépendamment des commandes)."
         actions={
           <>
