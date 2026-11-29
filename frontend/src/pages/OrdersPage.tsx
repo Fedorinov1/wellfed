@@ -16,6 +16,7 @@ import { AlertBanner } from '../components/ui/AlertBanner';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Modal } from '../components/ui/Modal';
 import { StatusBadge } from '../components/ui/StatusBadge';
+import { formatCurrency } from '../utils/currency';
 import type {
   Commande,
   Plat,
@@ -634,7 +635,7 @@ export function OrdersPage() {
                         </p>
                       </div>
                       <p className="shrink-0 font-bold text-[var(--wf-accent-hover)]">
-                        {order.total.toFixed(2)} €
+                        {formatCurrency(order.total)}
                       </p>
                     </div>
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -677,7 +678,7 @@ export function OrdersPage() {
                     Total serveur
                   </p>
                   <p className="text-2xl font-bold text-[var(--wf-accent-hover)]">
-                    {selectedOrder.total.toFixed(2)} €
+                    {formatCurrency(selectedOrder.total)}
                   </p>
                 </div>
               </div>
@@ -756,10 +757,10 @@ export function OrdersPage() {
                               {ligne.quantite}
                             </td>
                             <td className="px-3 py-2.5 text-right">
-                              {ligne.prixUnitaire.toFixed(2)} €
+                              {formatCurrency(ligne.prixUnitaire)}
                             </td>
                             <td className="px-3 py-2.5 text-right font-semibold">
-                              {ligne.sousTotal.toFixed(2)} €
+                              {formatCurrency(ligne.sousTotal)}
                             </td>
                             <td className="px-3 py-2.5 text-right">
                               <button
@@ -810,7 +811,7 @@ export function OrdersPage() {
                     ) : (
                       availablePlats.map((plat) => (
                         <option key={plat.id} value={String(plat.id)}>
-                          {plat.nom} ({plat.prix.toFixed(2)} €)
+                          {plat.nom} ({formatCurrency(plat.prix)})
                         </option>
                       ))
                     )}
@@ -962,7 +963,7 @@ export function OrdersPage() {
                     >
                       {availablePlats.map((plat) => (
                         <option key={plat.id} value={String(plat.id)}>
-                          {plat.nom} ({plat.prix.toFixed(2)} €)
+                          {plat.nom} ({formatCurrency(plat.prix)})
                         </option>
                       ))}
                     </select>
@@ -995,7 +996,7 @@ export function OrdersPage() {
 
           <div className="flex items-center justify-between border-t border-[var(--wf-border)] pt-3">
             <p className="text-sm font-semibold text-[var(--wf-ink)]">
-              Total estimé : {posEstimatedTotal.toFixed(2)} €
+              Total estimé : {formatCurrency(posEstimatedTotal)}
             </p>
             <div className="flex gap-2">
               <button

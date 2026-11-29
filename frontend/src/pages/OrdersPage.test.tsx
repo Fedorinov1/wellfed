@@ -139,6 +139,7 @@ describe('OrdersPage (FE-ORD-01)', () => {
 
     render(<OrdersPage />);
     await screen.findByText(/Commande #101/i);
+    expect(screen.getAllByText('30.000 DT').length).toBeGreaterThanOrEqual(1);
 
     await user.click(screen.getByRole('button', { name: 'Nouvelle commande' }));
     const dialog = screen.getByRole('dialog');

@@ -65,8 +65,8 @@ describe('MenuPage (FE-MENU-01)', () => {
     expect(
       screen.getByRole('heading', { level: 3, name: 'Magret de canard' })
     ).toBeInTheDocument();
-    expect(screen.getByText('12.50 €')).toBeInTheDocument();
-    expect(screen.getByText('24.00 €')).toBeInTheDocument();
+    expect(screen.getByText('12.500 DT')).toBeInTheDocument();
+    expect(screen.getByText('24.000 DT')).toBeInTheDocument();
     expect(screen.getByText('Pour commencer')).toBeInTheDocument();
     expect(screen.getByText('Plats principaux')).toBeInTheDocument();
 
@@ -133,8 +133,8 @@ describe('MenuPage (FE-MENU-01)', () => {
     });
 
     // Price range filter
-    await user.type(screen.getByLabelText('Prix min (€)'), '10');
-    await user.type(screen.getByLabelText('Prix max (€)'), '20');
+    await user.type(screen.getByLabelText('Prix min (DT)'), '10');
+    await user.type(screen.getByLabelText('Prix max (DT)'), '20');
     await user.click(screen.getByRole('button', { name: 'Filtrer par prix' }));
 
     await waitFor(() => {

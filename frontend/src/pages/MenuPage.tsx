@@ -23,6 +23,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Modal } from '../components/ui/Modal';
 import { StatusBadge } from '../components/ui/StatusBadge';
+import { formatCurrency } from '../utils/currency';
 import type { Categorie, Plat } from '../types/api';
 
 type DishFilter =
@@ -585,16 +586,16 @@ export function MenuPage() {
                 htmlFor="filter-min-prix"
                 className="block text-xs font-medium text-[var(--wf-ink-muted)]"
               >
-                Prix min (€)
+                Prix min (DT)
               </label>
               <input
                 id="filter-min-prix"
                 type="number"
-                step="0.01"
+                step="0.001"
                 min="0"
                 value={minPrix}
                 onChange={(e) => setMinPrix(e.target.value)}
-                placeholder="0.00"
+                placeholder="0.000"
                 className="mt-1 w-24 rounded-lg border border-[var(--wf-border)] bg-[var(--wf-surface)] px-2.5 py-1.5 text-sm text-[var(--wf-ink)] focus:border-[var(--wf-accent)] focus:outline-none"
               />
             </div>
@@ -603,16 +604,16 @@ export function MenuPage() {
                 htmlFor="filter-max-prix"
                 className="block text-xs font-medium text-[var(--wf-ink-muted)]"
               >
-                Prix max (€)
+                Prix max (DT)
               </label>
               <input
                 id="filter-max-prix"
                 type="number"
-                step="0.01"
+                step="0.001"
                 min="0"
                 value={maxPrix}
                 onChange={(e) => setMaxPrix(e.target.value)}
-                placeholder="50.00"
+                placeholder="50.000"
                 className="mt-1 w-24 rounded-lg border border-[var(--wf-border)] bg-[var(--wf-surface)] px-2.5 py-1.5 text-sm text-[var(--wf-ink)] focus:border-[var(--wf-accent)] focus:outline-none"
               />
             </div>
@@ -689,7 +690,7 @@ export function MenuPage() {
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-base font-bold text-[var(--wf-accent-hover)]">
-                        {plat.prix.toFixed(2)} €
+                        {formatCurrency(plat.prix)}
                       </p>
                       <div className="mt-1">
                         <StatusBadge status={plat.disponible} />
@@ -864,14 +865,14 @@ export function MenuPage() {
                 htmlFor="plat-prix"
                 className="block text-sm font-medium text-[var(--wf-ink)]"
               >
-                Prix (€) *
+                Prix (DT) *
               </label>
               <input
                 id="plat-prix"
                 type="number"
                 required
-                step="0.01"
-                min="0.01"
+                step="0.001"
+                min="0.001"
                 value={platPrix}
                 onChange={(e) => setPlatPrix(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-[var(--wf-border)] px-3 py-2 text-sm text-[var(--wf-ink)] focus:border-[var(--wf-accent)] focus:outline-none"

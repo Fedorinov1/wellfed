@@ -1,5 +1,7 @@
-# GSD Planning
+# GSD Planning & Agent files
 .planning/
+GEMINI.md
+.agy/
 
 # Maven
 target/

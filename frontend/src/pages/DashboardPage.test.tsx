@@ -150,7 +150,7 @@ describe('DashboardPage (FE-ANA-01)', () => {
     );
 
     expect(await screen.findByTestId('kpi-total-revenu')).toHaveTextContent(
-      '482.50 €'
+      '482.500 DT'
     );
     expect(screen.getByTestId('kpi-nombre-commandes')).toHaveTextContent('12');
     expect(screen.getByTestId('kpi-stock-bas')).toHaveTextContent('1');
@@ -252,7 +252,7 @@ describe('DashboardPage (FE-ANA-01)', () => {
       );
     });
     expect(screen.getByTestId('kpi-total-revenu')).toHaveTextContent(
-      '150.00 €'
+      '150.000 DT'
     );
     expect(screen.getByTestId('kpi-nombre-commandes')).toHaveTextContent('4');
   });

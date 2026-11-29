@@ -3,9 +3,9 @@ import type { FormEvent } from 'react';
 import { Link } from 'react-router';
 import {
   AlertTriangle,
+  Banknote,
   Bike,
   CalendarRange,
-  Euro,
   RotateCcw,
   ShoppingBag,
   TrendingUp,
@@ -34,6 +34,7 @@ import { getIngredientsStockBas } from '../api/inventory';
 import { PageHeader } from '../components/layout/PageHeader';
 import { AlertBanner } from '../components/ui/AlertBanner';
 import { STATUS_BADGE_MAP, StatusBadge } from '../components/ui/StatusBadge';
+import { formatCurrency } from '../utils/currency';
 import type {
   Ingredient,
   Livraison,
@@ -60,11 +61,6 @@ function getErrorMessage(err: unknown): string {
     return err.message;
   }
   return 'Une erreur inattendue est survenue.';
-}
-
-function formatEuro(amount: number | null | undefined): string {
-  const safe = typeof amount === 'number' && !Number.isNaN(amount) ? amount : 0;
-  return `${safe.toFixed(2)} €`;
 }
 
 export function DashboardPage() {
@@ -312,13 +308,13 @@ export function DashboardPage() {
         <div className="rounded-xl border border-[var(--wf-border)] bg-[var(--wf-surface)] p-5 shadow-xs">
           <div className="flex items-center justify-between text-xs font-medium text-[var(--wf-ink-muted)]">
             <span>Chiffre d&apos;affaires total</span>
-            <Euro className="h-4 w-4 text-[var(--wf-accent)]" aria-hidden="true" />
+            <Banknote className="h-4 w-4 text-[var(--wf-accent)]" aria-hidden="true" />
           </div>
           <p
             data-testid="kpi-total-revenu"
             className="mt-2 text-2xl font-bold tabular-nums text-[var(--wf-ink)]"
           >
-            {loading ? '—' : formatEuro(revenuStats.totalRevenu)}
+            {loading ? '—' : formatCurrency(revenuStats.totalRevenu)}
           </p>
           <p className="mt-1 text-xs text-[var(--wf-ink-muted)]">
             Hors commandes annulées
@@ -426,7 +422,16 @@ export function DashboardPage() {
                     orientation="right"
                     tick={{ fontSize: 12 }}
                   />
-                  <Tooltip />
+                  <Tooltip
+                    formatter={(value, name, item) => {
+                      if (item?.dataKey === 'chiffreAffaires') {
+                        const numeric =
+                          typeof value === 'number' ? value : Number(value);
+                        return [formatCurrency(numeric), name];
+                      }
+                      return [value, name];
+                    }}
+                  />
                   <Legend />
                   <Bar
                     yAxisId="left"
@@ -438,7 +443,7 @@ export function DashboardPage() {
                   <Bar
                     yAxisId="right"
                     dataKey="chiffreAffaires"
-                    name="Chiffre d'affaires (€)"
+                    name="Chiffre d'affaires (DT)"
                     fill="#0f766e"
                     radius={[4, 4, 0, 0]}
                   />
