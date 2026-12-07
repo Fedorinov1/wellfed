@@ -1,5 +1,7 @@
-# GSD Planning
+# GSD Planning & Agent files
 .planning/
+GEMINI.md
+.agy/
 
 # Maven
 target/
@@ -49,3 +51,10 @@ out/
 # OS Files
 .DS_Store
 Thumbs.db
+
+# Frontend (Vite / Node)
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+
